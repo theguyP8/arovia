@@ -6,7 +6,8 @@ const AROVIA_CONFIG = Object.freeze({
   whatsappNumber: '212699226164',
   currency: 'DH',
   cartStorageKey: 'arovia_cart_v2',
-  pendingOrderKey: 'arovia_pending_order_v1'
+  pendingOrderKey: 'arovia_pending_order_v1',
+  catalogCacheKey: 'arovia_catalog_v1'
 });
 
 const FALLBACK_CATALOG = [
@@ -24,7 +25,9 @@ const store = {
   selectedSizes: new Map(),
   busy: false,
   toastTimer: null,
-  catalogRefreshing: false
+  catalogRefreshing: false,
+  lastRefresh: 0,
+  rendered: false
 };
 
 const $ = selector => document.querySelector(selector);
@@ -78,6 +81,57 @@ function getCartTotal() {
   return getCartRows().reduce((total, item) => total + item.lineTotal, 0);
 }
 
+function sortKey(p) {
+  const v = p && p.sortOrder;
+  if (v === '' || v == null) return 999;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 999;
+}
+
+function readCatalogCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(AROVIA_CONFIG.catalogCacheKey) || 'null');
+    return v && Array.isArray(v.products) ? v.products.filter(p => p && typeof p.id === 'string' && p.sizes && typeof p.sizes === 'object') : [];
+  } catch (_) { return []; }
+}
+
+function writeCatalogCache(products) {
+  try { localStorage.setItem(AROVIA_CONFIG.catalogCacheKey, JSON.stringify({ t: Date.now(), products })); } catch (_) { /* storage may be disabled */ }
+}
+
+function refreshIfStale(maxAge) {
+  if (document.hidden || Date.now() - store.lastRefresh < maxAge) return;
+  refreshCatalog();
+}
+
+function closeOnBackdrop(dialog) {
+  dialog.addEventListener('click', event => {
+    const r = dialog.getBoundingClientRect();
+    const outside = event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    if (event.target === dialog && outside) dialog.close();
+  });
+}
+
+function validatePhone() {
+  const input = $('#customerPhone');
+  const digits = input.value.replace(/[\s.\-()]/g, '');
+  input.setCustomValidity(/^(?:\+|00)?\d{9,15}$/.test(digits) ? '' : 'Entrez un numéro valide, par exemple 06 12 34 56 78.');
+}
+
+function bumpCart() {
+  const badge = $('#cartCount');
+  badge.classList.remove('bump');
+  void badge.offsetWidth;
+  badge.classList.add('bump');
+}
+
+function initEffects() {
+  const header = $('.site-header');
+  const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+}
+
 async function apiGet(action) {
   const url = new URL(AROVIA_CONFIG.apiUrl);
   url.searchParams.set('action', action);
@@ -121,16 +175,17 @@ function setCategory(category) {
 }
 
 function renderProducts() {
+  store.rendered = true;
   const grid = $('#productGrid');
   grid.replaceChildren();
   const products = store.catalog
     .filter(product => product.active !== false)
     .filter(product => store.activeCategory === 'all' || product.category === store.activeCategory)
-    .sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999));
+    .sort((a, b) => sortKey(a) - sortKey(b));
 
   $('#catalogCount').textContent = products.length + (products.length === 1 ? ' fragrance' : ' fragrances');
   $('#emptyState').hidden = products.length > 0;
-  products.forEach(product => grid.appendChild(createProductCard(product)));
+  products.forEach((product, i) => { const card = createProductCard(product); card.style.setProperty('--i', Math.min(i, 8)); grid.appendChild(card); });
 }
 
 function createProductCard(product) {
@@ -143,6 +198,7 @@ function createProductCard(product) {
     image.src = product.imageUrl;
     image.alt = product.name;
     image.loading = 'lazy';
+    image.decoding = 'async';
     image.referrerPolicy = 'no-referrer';
     image.addEventListener('error', () => {
       image.remove();
@@ -159,31 +215,50 @@ function createProductCard(product) {
   const info = node('div', 'product-info');
   const titleRow = node('div', 'product-title-row');
   titleRow.appendChild(node('h3', 'product-title', product.name));
-  const sizes = Object.entries(product.sizes || {}).filter(([, price]) => Number(price) > 0);
+  const sizes = Object.entries(product.sizes || {}).filter(([, price]) => Number(price) > 0).sort((a, b) => Number(a[1]) - Number(b[1]));
   const lowest = sizes.reduce((min, [, price]) => Math.min(min, Number(price)), Infinity);
   titleRow.appendChild(node('span', 'product-price-hint', Number.isFinite(lowest) ? 'Dès ' + formatMoney(lowest) : 'Prix à confirmer'));
   info.appendChild(titleRow);
   info.appendChild(node('p', 'product-description', product.description || 'Une fragrance à découvrir.'));
 
   const buyRow = node('div', 'product-buy-row');
-  const select = node('select', 'product-size-select');
-  select.setAttribute('aria-label', 'Choisir un format pour ' + product.name);
-  sizes.forEach(([size, price]) => {
-    const option = node('option', '', size + ' · ' + formatMoney(price));
-    option.value = size;
-    select.appendChild(option);
+  const pills = node('div', 'size-pills');
+  pills.setAttribute('role', 'radiogroup');
+  pills.setAttribute('aria-label', 'Format pour ' + product.name);
+  const remembered = store.selectedSizes.get(product.id);
+  let selected = sizes.some(([size]) => size === remembered) ? remembered : (sizes[0] ? sizes[0][0] : '');
+  const pillList = sizes.map(([size, price]) => {
+    const pill = node('button', 'size-pill');
+    pill.type = 'button';
+    pill.setAttribute('role', 'radio');
+    pill.append(node('strong', '', size), node('span', '', formatMoney(price)));
+    pill.addEventListener('click', () => { selected = size; store.selectedSizes.set(product.id, size); syncPills(); });
+    pills.appendChild(pill);
+    return [size, pill];
   });
-  const rememberedSize = store.selectedSizes.get(product.id);
-  if (rememberedSize && sizes.some(([size]) => size === rememberedSize)) select.value = rememberedSize;
-  select.addEventListener('change', () => store.selectedSizes.set(product.id, select.value));
-  buyRow.appendChild(select);
+  function syncPills() {
+    pillList.forEach(([size, pill]) => {
+      const on = size === selected;
+      pill.classList.toggle('is-selected', on);
+      pill.setAttribute('aria-checked', String(on));
+    });
+  }
+  syncPills();
+  buyRow.appendChild(pills);
 
   const add = node('button', 'add-button');
   add.type = 'button';
-  add.appendChild(node('span', '', 'Ajouter'));
-  add.appendChild(node('span', '', '+'));
+  const addLabel = node('span', '', 'Ajouter au panier');
+  const addIcon = node('span', '', '+');
+  add.append(addLabel, addIcon);
   add.disabled = sizes.length === 0;
-  add.addEventListener('click', () => addToCart(product.id, select.value));
+  add.addEventListener('click', () => {
+    if (!addToCart(product.id, selected)) return;
+    add.classList.add('is-added');
+    addLabel.textContent = 'Ajouté';
+    addIcon.textContent = '✓';
+    window.setTimeout(() => { add.classList.remove('is-added'); addLabel.textContent = 'Ajouter au panier'; addIcon.textContent = '+'; }, 1400);
+  });
   buyRow.appendChild(add);
   info.appendChild(buyRow);
   card.append(visual, info);
@@ -202,11 +277,11 @@ function addToCart(productId, size) {
   if (!product || !Object.prototype.hasOwnProperty.call(product.sizes || {}, size)) {
     showToast('Ce format n’est plus disponible.', 'error');
     refreshCatalog();
-    return;
+    return false;
   }
   const existing = store.cart.find(line => line.productId === productId && line.size === size);
   if (existing) {
-    if (existing.qty >= 20) { showToast('Maximum 20 unités par ligne.', 'error'); return; }
+    if (existing.qty >= 20) { showToast('Maximum 20 unités par ligne.', 'error'); return false; }
     existing.qty += 1;
   } else {
     store.cart.push({ productId, size, qty: 1 });
@@ -215,6 +290,8 @@ function addToCart(productId, size) {
   saveCart();
   renderCart();
   showToast(product.name + ' ajouté au panier.', 'success');
+  bumpCart();
+  return true;
 }
 
 function changeQuantity(productId, size, amount) {
@@ -252,8 +329,16 @@ function renderCart() {
 
 function createCartLine(row) {
   const line = node('article', 'cart-line');
-  const thumb = node('div', 'cart-line-thumb', 'A.');
+  const thumb = node('div', 'cart-line-thumb');
   thumb.setAttribute('aria-hidden', 'true');
+  if (row.product.imageUrl) {
+    const img = node('img');
+    img.src = row.product.imageUrl; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => { img.remove(); thumb.textContent = 'A.'; }, { once: true });
+    thumb.appendChild(img);
+  } else {
+    thumb.textContent = 'A.';
+  }
   const details = node('div', 'cart-line-details');
   details.appendChild(node('h3', 'cart-line-title', row.product.name));
   details.appendChild(node('p', 'cart-line-meta', row.size + ' · ' + formatMoney(row.unitPrice) + ' / unité'));
@@ -337,6 +422,7 @@ async function submitOrder(event) {
   if (store.busy) return;
   if (!store.catalogReady) { showFormMessage('Catalogue indisponible. Votre commande n’a pas été envoyée.', 'error'); return; }
   const form = event.currentTarget;
+  validatePhone();
   if (!form.reportValidity()) return;
 
   const formData = new FormData(form);
@@ -389,7 +475,9 @@ async function submitOrder(event) {
 function setCheckoutBusy(busy) {
   store.busy = busy;
   $('#submitOrderBtn').disabled = busy || !store.catalogReady || !getCartRows().length;
-  $('#submitOrderBtn').textContent = busy ? 'Envoi en cours…' : 'Envoyer ma commande ↗';
+  const submitBtn = $('#submitOrderBtn');
+  submitBtn.replaceChildren(document.createTextNode(busy ? 'Envoi en cours…' : 'Envoyer ma commande '));
+  if (!busy) { const arrow = node('span', '', '↗'); arrow.setAttribute('aria-hidden', 'true'); submitBtn.appendChild(arrow); }
   $('#checkoutOpenBtn').disabled = busy || !store.catalogReady || !getCartRows().length;
 }
 
@@ -440,6 +528,7 @@ async function refreshCatalog() {
   if (store.catalogRefreshing) return;
 
   store.catalogRefreshing = true;
+  store.lastRefresh = Date.now();
 
   try {
     const response = await apiGet('catalog');
@@ -456,7 +545,6 @@ async function refreshCatalog() {
         typeof product.sizes === 'object'
     );
 
-    // Check whether the catalogue actually changed.
     const previousCatalog = JSON.stringify(store.catalog);
     const updatedCatalog = JSON.stringify(newCatalog);
 
@@ -492,24 +580,15 @@ async function refreshCatalog() {
     saveCart();
     showApiStatus('', 'info');
 
-    // Re-render only when the catalogue has actually changed.
-    if (previousCatalog !== updatedCatalog) {
-      renderProducts();
-      renderCart();
-    }
+    writeCatalogCache(newCatalog);
+    if (!store.rendered || previousCatalog !== updatedCatalog) renderProducts();
+    renderCart();
 
   } catch (_) {
-    // Keep the existing catalogue visible if a background
-    // refresh fails. Do not replace it with fallback data.
+    // Keep the existing (cached) catalogue visible if a refresh fails.
     if (!store.catalogReady) {
-      store.catalog = FALLBACK_CATALOG;
-
-      showApiStatus(
-        'Aperçu du catalogue uniquement : le serveur est indisponible. Les commandes sont temporairement désactivées.',
-        'error'
-      );
-
-      renderProducts();
+      if (!store.catalog.length) { store.catalog = FALLBACK_CATALOG; renderProducts(); }
+      showApiStatus('Aperçu du catalogue uniquement : le serveur est indisponible. Les commandes sont temporairement désactivées.', 'error');
       renderCart();
     }
   } finally {
@@ -542,8 +621,8 @@ function wireEvents() {
     const dialog = document.getElementById(button.dataset.closeDialog);
     if (dialog && dialog.open) dialog.close();
   }));
-  $('#checkoutDialog').addEventListener('click', event => { if (event.target === $('#checkoutDialog')) $('#checkoutDialog').close(); });
-  $('#receiptDialog').addEventListener('click', event => { if (event.target === $('#receiptDialog')) $('#receiptDialog').close(); });
+  closeOnBackdrop($('#checkoutDialog'));
+  closeOnBackdrop($('#receiptDialog'));
   $('#currentYear').textContent = String(new Date().getFullYear());
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
@@ -558,23 +637,12 @@ function wireEvents() {
 }
 
 wireEvents();
+initEffects();
+$('#customerPhone').addEventListener('input', validatePhone);
+store.catalog = readCatalogCache();          // instant paint from cache; orders stay locked until the server confirms
+if (store.catalog.length) renderProducts();
 renderCart();
 refreshCatalog();
-// Check for catalogue changes every 10 seconds.
-window.setInterval(() => {
-  if (!document.hidden) {
-    refreshCatalog();
-  }
-}, 10000);
-
-// Refresh as soon as the customer returns to the tab.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    refreshCatalog();
-  }
-});
-
-// Refresh when the customer returns to the storefront.
-window.addEventListener('focus', () => {
-  refreshCatalog();
-});
+document.addEventListener('visibilitychange', () => refreshIfStale(15000));
+window.addEventListener('focus', () => refreshIfStale(15000));
+window.setInterval(() => refreshIfStale(55000), 60000);
