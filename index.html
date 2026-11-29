@@ -5,11 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3ee">
   <meta name="description" content="AROVIA, des parfums de caractère en formats faciles à emporter. Découvrez notre sélection et commandez au Maroc.">
-  <title>AROVIA — Small bottles, big scents.</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <title>AROVIA — Parfums en petits formats, livraison au Maroc</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AROVIA">
+  <meta property="og:locale" content="fr_MA">
+  <meta property="og:title" content="AROVIA — Small bottles, big scents.">
+  <meta property="og:description" content="Des parfums de caractère en formats faciles à emporter. Commandez au Maroc.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161513'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' text-anchor='middle' fill='%23f7f3ee'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap"></noscript>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AROVIA","description":"Parfums de caractère en formats faciles à emporter, livrés au Maroc.","areaServed":"MA"}</script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
 <body class="storefront">
+  <a class="skip-link" href="#top">Aller au contenu</a>
   <div class="announcement">Des parfums de caractère, en formats à emporter <span>·</span> Livraison au Maroc</div>
   <header class="site-header">
     <a class="wordmark" href="#top" aria-label="AROVIA, accueil">AROVIA<span class="wordmark-dot">.</span></a>
@@ -45,6 +60,11 @@
       </div>
     </section>
 
+    <div class="section-shell trust-strip">
+      <div class="trust-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg><div><strong>Livraison au Maroc</strong><span>Frais et délai confirmés selon votre ville</span></div></div>
+      <div class="trust-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><strong>Sans paiement en ligne</strong><span>Vous confirmez la commande avec AROVIA</span></div></div>
+      <div class="trust-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><div><strong>Une question ?</strong><span>Écrivez-nous sur WhatsApp</span></div></div>
+    </div>
     <section class="catalog-section section-shell" id="collection">
       <div class="section-heading">
         <div><p class="eyebrow">LA SÉLECTION AROVIA</p><h2>Find your <em>signature.</em></h2></div>
@@ -59,7 +79,7 @@
         <p class="catalog-count" id="catalogCount">Sélection AROVIA</p>
       </div>
       <div id="apiStatus" class="api-status" role="status" aria-live="polite" hidden></div>
-      <div class="product-grid" id="productGrid" aria-live="polite"></div>
+      <div class="product-grid" id="productGrid" aria-live="polite"><div class="skel-card" aria-hidden="true"><div class="skel-img"></div><div class="skel-line" style="width:55%"></div><div class="skel-line" style="width:85%"></div><div class="skel-line" style="height:42px;border-radius:999px"></div></div><div class="skel-card" aria-hidden="true"><div class="skel-img"></div><div class="skel-line" style="width:55%"></div><div class="skel-line" style="width:85%"></div><div class="skel-line" style="height:42px;border-radius:999px"></div></div><div class="skel-card" aria-hidden="true"><div class="skel-img"></div><div class="skel-line" style="width:55%"></div><div class="skel-line" style="width:85%"></div><div class="skel-line" style="height:42px;border-radius:999px"></div></div></div>
       <div class="empty-state" id="emptyState" hidden><p>Aucun parfum dans cette catégorie pour le moment.</p></div>
       <div class="catalog-footnote">Les prix affichés sont en DH. Les frais de livraison sont confirmés avec vous avant l’expédition.</div>
     </section>
@@ -123,6 +143,7 @@
     <button class="button button-outline button-full" type="button" data-close-dialog="receiptDialog">Retour à la boutique</button>
   </dialog>
 
+  <a class="wa-fab" href="https://wa.me/212699226164" target="_blank" rel="noopener noreferrer" aria-label="Discuter sur WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></a>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
