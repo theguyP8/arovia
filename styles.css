@@ -427,3 +427,88 @@ h1,h2{font-weight:500;letter-spacing:-.055em}
   background: #ffffff !important;
 }
 
+/* ============================================================
+   AROVIA v3 — upgrade layer (leave at the end of the file)
+   ============================================================ */
+:root{--serif:'Playfair Display',Georgia,'Times New Roman',serif;--ease:cubic-bezier(.2,.8,.2,1)}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body:has(dialog[open]){overflow:hidden}
+.skip-link{position:fixed;left:12px;top:-70px;z-index:2000;padding:10px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;transition:top .2s}
+.skip-link:focus{top:12px}
+
+/* Readability: the old base sizes (8-10px) were too small */
+.eyebrow,.filter-button,.footer-links{font-size:11px}
+.hero-note,.hero-proof,.catalog-count,.catalog-footnote,.summary-note,.secure-note,.form-disclaimer,.muted-label,.cart-line-meta,.product-price-hint,.remove-button{font-size:12px}
+.product-description{font-size:13px;min-height:40px}
+.delivery-step p,.story-detail p{font-size:13px}
+.form-field label{font-size:11px}
+.product-badge,.product-category{font-size:10px}
+.announcement{font-size:11px}
+.footer-legal{font-size:10px}
+
+/* Header */
+.site-header.is-scrolled{background:rgba(247,243,238,.97);box-shadow:0 10px 30px rgba(20,19,17,.06)}
+.cart-count.bump{animation:aroviaBump .4s var(--ease)}
+@keyframes aroviaBump{40%{transform:scale(1.35)}}
+
+/* Hero: floats use `translate` (compositor) instead of margin-top (layout every frame) */
+.hero{min-height:clamp(520px,calc(100svh - 114px),780px)}
+.bottle{transform-style:flat;will-change:translate}
+.bottle-label{backdrop-filter:none;background:rgba(247,243,238,.84)}
+@keyframes aroviaFloatA{0%,100%{translate:0 0}50%{translate:0 -12px}}
+@keyframes aroviaFloatB{0%,100%{translate:0 0}50%{translate:0 12px}}
+
+/* Trust strip */
+.trust-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--line)}
+.trust-item{display:flex;align-items:center;gap:14px;padding:20px 22px;color:#5b544d;font-size:12px;line-height:1.4}
+.trust-item+.trust-item{border-left:1px solid var(--line)}
+.trust-item svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.trust-item strong{display:block;color:var(--ink);font-size:13px;font-weight:700}
+
+/* Loading skeleton */
+.skel-card{padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:#fbf8f4}
+.skel-img,.skel-line{background:linear-gradient(100deg,#eee7dd 30%,#f8f4ee 50%,#eee7dd 70%);background-size:220% 100%;animation:aroviaShimmer 1.4s linear infinite}
+.skel-img{height:360px;border-radius:18px}
+.skel-line{height:14px;margin:16px 8px 0;border-radius:7px}
+@keyframes aroviaShimmer{to{background-position:-220% 0}}
+
+/* Product cards: staggered entrance (plays on load and on filter), size pills, full-width CTA */
+.product-card{animation:aroviaCardIn .5s var(--ease) backwards;animation-delay:calc(var(--i,0)*55ms)}
+@keyframes aroviaCardIn{from{opacity:0;transform:translateY(16px)}}
+.product-buy-row{grid-template-columns:1fr;gap:10px}
+.size-pills{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.size-pill{display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 6px;border:1px solid var(--line);border-radius:14px;background:#fffaf4;cursor:pointer;transition:border-color .2s,background .2s,box-shadow .2s}
+.size-pill strong{font-size:12px;font-weight:700}
+.size-pill span{color:var(--muted);font-size:11px}
+.size-pill:hover{border-color:rgba(20,19,17,.4)}
+.size-pill.is-selected{border-color:var(--ink);background:#fff;box-shadow:inset 0 0 0 1px var(--ink)}
+.add-button{width:100%;min-height:46px;justify-content:space-between;padding:0 20px;font-size:10px}
+.add-button.is-added,.add-button.is-added:hover{border-color:var(--success);background:var(--success);color:#fff}
+
+/* Cart */
+.cart-line-thumb{overflow:hidden;background:#fff}
+.cart-line-thumb img{display:block;width:100%;height:76px;object-fit:contain;padding:4px}
+.qty-button{width:32px;height:32px}
+
+/* Dialogs + floating WhatsApp */
+.modal[open]{animation:aroviaModalIn .3s var(--ease)}
+@keyframes aroviaModalIn{from{opacity:0;transform:translateY(14px) scale(.985)}}
+.toast:not([hidden]){transition:opacity .25s ease,transform .25s ease}
+@starting-style{.toast:not([hidden]){opacity:0;transform:translate(-50%,18px)}}
+.wa-fab{position:fixed;right:18px;bottom:18px;z-index:60;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#25a855;box-shadow:0 12px 28px rgba(20,19,17,.22);transition:transform .25s var(--ease)}
+.wa-fab:hover{transform:translateY(-3px) scale(1.04)}
+.wa-fab svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round}
+
+@media(max-width:700px){
+  .trust-strip{grid-template-columns:1fr}
+  .trust-item{padding:15px 4px}
+  .trust-item+.trust-item{border-left:0;border-top:1px solid var(--line)}
+  .skel-img{height:330px}
+  /* hamburger sits at the right, after the cart (was glued to the logo) */
+  .cart-trigger{order:2}.mobile-menu{order:3}
+  /* 16px stops iOS Safari from zooming the page when a field is focused */
+  .form-field input,.form-field textarea,.admin-form input,.admin-form textarea,.admin-form select,.login-form input{font-size:16px}
+  .wa-fab{right:14px;bottom:14px;width:50px;height:50px}
+}
+@media(prefers-reduced-motion:reduce){.skel-img,.skel-line,.modal[open],.cart-count.bump{animation:none!important}}
+
