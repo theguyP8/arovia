@@ -19,6 +19,13 @@ const adminState = {
 
 const $ = selector => document.querySelector(selector);
 
+function sortKey(p) {
+  const v = p && p.sortOrder;
+  if (v === '' || v == null) return 999;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 999;
+}
+
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -125,7 +132,7 @@ async function loadProducts() {
 function renderAdminProducts() {
   const container = $('#adminProducts');
   container.replaceChildren();
-  const products = adminState.products.slice().sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999) || String(a.name).localeCompare(String(b.name)));
+  const products = adminState.products.slice().sort((a, b) => sortKey(a) - sortKey(b) || String(a.name).localeCompare(String(b.name)));
   $('#catalogMeta').textContent = products.length + (products.length === 1 ? ' produit' : ' produits') + ' · prix et visibilité synchronisés avec la boutique';
   if (!products.length) {
     container.appendChild(node('p', 'admin-lead', 'Aucun produit. Ajoutez votre premier produit pour commencer.'));
@@ -155,7 +162,7 @@ function createAdminProduct(product) {
   detail.appendChild(title);
   detail.appendChild(node('p', 'admin-product-meta', product.id + ' · ' + (product.category === 'homme' ? 'Pour lui' : 'Pour elle')));
   const priceText = Object.entries(product.sizes || {}).map(([size, price]) => size + ' : ' + formatMoney(price)).join(' · ');
-  detail.appendChild(node('p', 'admin-product-prices', priceText || 'Aucun format')); 
+  detail.appendChild(node('p', 'admin-product-prices', priceText || 'Aucun format'));
   if (product.description) detail.appendChild(node('p', 'admin-product-meta', product.description));
   main.append(thumb, detail);
   const actions = node('div', 'admin-product-actions');
@@ -193,7 +200,7 @@ function openEditor(product) {
   $('#productCategory').value = product ? product.category || 'femelle' : 'femelle';
   $('#productBadge').value = product ? product.badge || '' : '';
   $('#productDescription').value = product ? product.description || '' : '';
-  $('#productSortOrder').value = product ? Number(product.sortOrder) || 999 : 999;
+  $('#productSortOrder').value = product ? sortKey(product) : 999;
   $('#productActive').checked = product ? product.active === true : true;
   $('#productImage').value = '';
   $('#priceEditor').replaceChildren();
@@ -267,7 +274,7 @@ function collectProductForm() {
     category: $('#productCategory').value,
     description: $('#productDescription').value.trim(),
     badge: $('#productBadge').value.trim(),
-    sortOrder: Number($('#productSortOrder').value) || 999,
+    sortOrder: sortKey({ sortOrder: $('#productSortOrder').value }),
     active: $('#productActive').checked,
     imageUrl: adminState.imageUrl,
     sizes
@@ -378,7 +385,7 @@ async function resizeImage(file, maxSide, quality) {
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) { bitmap.close && bitmap.close(); throw new Error('Compression d’image indisponible.'); }
-  context.fillStyle = '#f8f6f1';
+  context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   if (bitmap.close) bitmap.close();
@@ -441,7 +448,11 @@ function wireEvents() {
     if (!adminState.editingId && !adminState.idWasEdited) $('#productId').value = slugify($('#productName').value);
   });
   $('#productId').addEventListener('input', () => { adminState.idWasEdited = true; });
-  $('#productDialog').addEventListener('click', event => { if (event.target === $('#productDialog')) $('#productDialog').close(); });
+  $('#productDialog').addEventListener('click', event => {
+    const d = event.currentTarget, r = d.getBoundingClientRect();
+    const outside = event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    if (event.target === d && outside) d.close();
+  });
   $('#productDialog').addEventListener('close', () => {
     const previewImage = $('#imagePreview img');
     if (previewImage && previewImage.src.startsWith('blob:')) URL.revokeObjectURL(previewImage.src);
